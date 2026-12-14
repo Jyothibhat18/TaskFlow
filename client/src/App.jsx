@@ -23,7 +23,12 @@ import {
   createTask,
   updateTask,
   deleteTask as removeTask,
+  registerUser,
+  loginUser,
 } from "./api";
+
+import Login from "./pages/Login";
+import Register from "./pages/Register";
 
 import "./App.css";
 
@@ -64,6 +69,17 @@ const getReminderType = (dueDate) => {
 };
 
 function App() {
+    // Authentication state
+  const [token, setToken] = useState(
+    localStorage.getItem("taskflow_token")
+  );
+
+  const [currentUser, setCurrentUser] = useState(() => {
+    const savedUser = localStorage.getItem("taskflow_user");
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+
+  const [authPage, setAuthPage] = useState("login");
   const [activePage, setActivePage] = useState("Dashboard");
   const [tasks, setTasks] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -91,10 +107,50 @@ function App() {
       setLoading(false);
     }
   };
+    // Handle user login
+  const handleLogin = async (email, password) => {
+    const response = await loginUser({ email, password });
+
+    const { token, user } = response.data;
+
+    localStorage.setItem("taskflow_token", token);
+    localStorage.setItem("taskflow_user", JSON.stringify(user));
+
+    setToken(token);
+    setCurrentUser(user);
+  };
+
+  // Handle user registration
+  const handleRegister = async (name, email, password) => {
+    const response = await registerUser({ name, email, password });
+
+    const { token, user } = response.data;
+
+    localStorage.setItem("taskflow_token", token);
+    localStorage.setItem("taskflow_user", JSON.stringify(user));
+
+    setToken(token);
+    setCurrentUser(user);
+  };
+
+  // Handle logout
+  const handleLogout = () => {
+    localStorage.removeItem("taskflow_token");
+    localStorage.removeItem("taskflow_user");
+
+    setToken(null);
+    setCurrentUser(null);
+    setAuthPage("login");
+  };
 
   useEffect(() => {
+  if (token) {
     fetchTasks();
-  }, []);
+  } else {
+    setTasks([]);
+    setLoading(false);
+  }
+}, [token]);
 
   // Task statistics
   const completed = tasks.filter(
@@ -601,27 +657,46 @@ function App() {
       <div className="task-header">
         <div>
           <h2>Logout</h2>
-          <p>
-            Authentication is not configured in this version of
-            TaskFlow.
-          </p>
+          <p>You're currently signed in to TaskFlow.</p>
         </div>
       </div>
 
-      <p className="empty-message">
-        There is no signed-in account to log out yet. Login and
-        logout functionality can be connected after adding
-        authentication.
-      </p>
+      <div className="task-card">
+        <h2>Sign out of TaskFlow?</h2>
+        <p>Are you sure you want to log out of your account?</p>
 
-      <button
-        className="cancel-button"
-        onClick={() => setActivePage("Dashboard")}
-      >
-        Return to Dashboard
-      </button>
+        <button
+          type="button"
+          className="cancel-button"
+          onClick={handleLogout}
+        >
+          Yes, Logout
+        </button>
+
+        <button
+          type="button"
+          className="add-button"
+          onClick={() => setActivePage("Dashboard")}
+        >
+          Return to Dashboard
+        </button>
+      </div>
     </section>
   );
+
+  if (!token) {
+    return authPage === "register" ? (
+      <Register
+        onRegister={handleRegister}
+        onShowLogin={() => setAuthPage("login")}
+      />
+    ) : (
+      <Login
+        onLogin={handleLogin}
+        onShowRegister={() => setAuthPage("register")}
+      />
+    );
+  }
 
   return (
     <div className="app-container">

@@ -3,11 +3,18 @@ const express = require("express");
 const router = express.Router();
 
 const Task = require("../models/Task");
+const authMiddleware = require("../middleware/authMiddleware");
 
-// 1. Get all tasks
+// Protect all task routes
+router.use(authMiddleware);
+
+// 1. Get logged-in user's tasks
 router.get("/", async (req, res) => {
   try {
-    const tasks = await Task.find().sort({ createdAt: -1 });
+    const tasks = await Task.find({
+      user: req.user.id,
+    }).sort({ createdAt: -1 });
+
     res.status(200).json(tasks);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -17,7 +24,17 @@ router.get("/", async (req, res) => {
 // 2. Create a new task
 router.post("/", async (req, res) => {
   try {
-    const task = new Task(req.body);
+    const { title, description, priority, status, dueDate } = req.body;
+
+    const task = new Task({
+      title,
+      description,
+      priority,
+      status,
+      dueDate,
+      user: req.user.id,
+    });
+
     const savedTask = await task.save();
 
     res.status(201).json(savedTask);
@@ -26,12 +43,17 @@ router.post("/", async (req, res) => {
   }
 });
 
-// 3. Update a task
+// 3. Update a task belonging to the logged-in user
 router.put("/:id", async (req, res) => {
   try {
-    const updatedTask = await Task.findByIdAndUpdate(
-      req.params.id,
-      req.body,
+    const { title, description, priority, status, dueDate } = req.body;
+
+    const updatedTask = await Task.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        user: req.user.id,
+      },
+      { title, description, priority, status, dueDate },
       { new: true, runValidators: true }
     );
 
@@ -45,16 +67,21 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// 4. Delete a task
+// 4. Delete a task belonging to the logged-in user
 router.delete("/:id", async (req, res) => {
   try {
-    const deletedTask = await Task.findByIdAndDelete(req.params.id);
+    const deletedTask = await Task.findOneAndDelete({
+      _id: req.params.id,
+      user: req.user.id,
+    });
 
     if (!deletedTask) {
       return res.status(404).json({ message: "Task not found" });
     }
 
-    res.status(200).json({ message: "Task deleted successfully" });
+    res.status(200).json({
+      message: "Task deleted successfully",
+    });
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
